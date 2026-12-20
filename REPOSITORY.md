@@ -1,6 +1,6 @@
 # Repository workflow
 
-GitHub home: `t0-maclean/mkid_array_live_viewer` (private). Initial history is created in
+GitHub home: `t0-maclean/mkid_array_live_viewer` (public, as requested). Initial history is created in
 `/home/maclean_crs/code/test_maps` on Warwick and mirrored into the existing
 `/home/maclean/code/test_maps` laptop folder. Neither checkout owns or modifies
 the separate rfmux repository.
@@ -15,7 +15,7 @@ when needed. Geometry/mapping references retain their existing source provenance
 Raw GDS/measurements, pickle catalogs, derived tuning runs, runtime PID/log/state
 files, screenshots, exported movies and recordings remain local and untracked.
 They are not deleted or moved by Git. GitHub is not a backup of those files.
-There is intentionally no new license declaration for this private project.
+No license has been selected; publishing this repository does not add a license.
 
 ## New checkout
 
