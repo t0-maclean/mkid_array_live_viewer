@@ -1,6 +1,6 @@
 # Repository workflow
 
-GitHub home: `t0-maclean/test_maps` (private). Initial history is created in
+GitHub home: `t0-maclean/mkid_array_live_viewer` (private). Initial history is created in
 `/home/maclean_crs/code/test_maps` on Warwick and mirrored into the existing
 `/home/maclean/code/test_maps` laptop folder. Neither checkout owns or modifies
 the separate rfmux repository.
