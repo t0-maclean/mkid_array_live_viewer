@@ -51,9 +51,9 @@ concurrently in both checkouts. Keep local measurement and runtime paths local.
 The initial commit uses the established identity `maclean
 <maclean.rouble@t0.technology>` in repository-local Git configuration.
 
-The laptop's SSH alias `github-t0` selects the t0-maclean key. Warwick uses the
-canonical GitHub SSH URL; direct pushes there need an SSH agent containing the
-t0 key. Do not copy private keys to Warwick. Without a forwarded agent, the
+The laptop's SSH alias `github-t0` selects the t0-maclean key. Warwick fetches from the
+public HTTPS URL without credentials; its push URL uses GitHub SSH, so direct
+pushes there need an SSH agent containing the t0 key. Do not copy private keys to Warwick. Without a forwarded agent, the
 laptop can fetch Warwick's committed main branch over its existing SSH access
 and push that exact commit to GitHub:
 
