@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live detector map</title>
+<style>
+:root{font:15px system-ui,sans-serif;color:#243b4b;background:#eef2f5}*{box-sizing:border-box}body{margin:0;padding:24px}main{max-width:1240px;margin:auto;background:white;padding:28px;border-radius:14px}h1{font-size:27px;margin:8px 0}p{line-height:1.6}.eyebrow{font-size:12px;letter-spacing:.12em;font-weight:700;color:#277a8c}.muted{color:#617180}[hidden]{display:none!important}.toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:14px;margin:22px 0}button,select,input{font:inherit}button,select,input[type=number]{border:1px solid #b8c6cd;border-radius:6px;background:white;padding:9px 12px;color:inherit}button{cursor:pointer}button.primary{background:#126b91;color:white;border-color:#126b91}button:disabled{opacity:.45;cursor:default}input[type=number]{width:100px}input[type=range]{width:100%;accent-color:#126b91}button:focus-visible,select:focus-visible,input:focus-visible,.pixel:focus-visible{outline:3px solid #41a3c4;outline-offset:3px}.status{display:flex;gap:18px;align-items:center;flex-wrap:wrap;padding:12px 16px;background:#edf7f5;border-radius:8px;font-variant-numeric:tabular-nums}.status.warn{background:#fff0d8}.badge{font-weight:700}#map,#trace{width:100%;height:auto;display:block}svg text{font-family:system-ui;fill:#617180;font-size:13px}.pixel{cursor:pointer}#selected,#frameInfo{font-variant-numeric:tabular-nums;min-height:24px}.key{display:flex;gap:22px;flex-wrap:wrap;font-size:13px;color:#617180}.key i{display:inline-block;width:10px;height:10px;background:#d6dfe4;border-radius:50%;margin-right:5px}.issue{color:#925d08;overflow-wrap:anywhere}details{margin-top:22px;border-top:1px solid #e1e7eb;padding-top:16px}summary{cursor:pointer}#trace{background:#f8fafb;border-radius:8px;margin-top:10px}@media(max-width:650px){body{padding:6px}main{padding:16px}h1{font-size:23px}.toolbar{gap:10px}.status{gap:8px}svg text{font-size:15px}}
+</style></head><body><main>
+<div class="eyebrow">SLOW STREAM · IN-MEMORY PREVIEW</div>
+<h1>Live detector map</h1>
+<p class="muted"><span id="arraySize">Simulated detectors</span> on the S01 layout. <strong id="mappingNotice">Synthetic demonstration placements — not physical identifications.</strong></p>
+<div id="status" class="status"><span id="connection" class="badge">Connecting…</span><span id="health"></span><span id="mode"></span></div>
+<p id="issue" class="issue" role="status"></p>
+<div class="toolbar">
+<button id="freeze" class="primary" disabled>Freeze display</button><button id="live" disabled>Return to live</button>
+<button id="zero" disabled>Re-zero baseline</button>
+<button id="stopReceiver" hidden title="Stop this viewer’s reception; leave the board and web page running">Stop receiver</button>
+<button id="stopMock" hidden>Stop mock streamer</button>
+<label>Colour limits ± <input id="limit" type="number" min="1" max="1000000000" value="700" step="50"> Hz</label>
+</div>
+<section id="tuningControls" hidden style="padding:16px;background:#f3f6f8;border-radius:8px">
+<strong>Applied tuning</strong><div id="activeTuning" style="overflow-wrap:anywhere"></div>
+<div class="toolbar"><button id="updateTuning">Update tuning</button><button id="resumeUnchanged" hidden>Resume current tuning</button></div>
+<p id="tuningSummary"></p><p id="tuningError" class="issue" role="status"></p>
+<dialog id="tuningBrowser" style="width:min(850px,90vw);border:1px solid #ccd6dc;border-radius:10px;padding:24px">
+<h2>Update tuning</h2>
+<p>Choose files on the control PC. The catalog supplies channels and df calibration; no multisweep is needed. Updating the viewer does not change the board.</p>
+<div class="toolbar"><label>Folder <input id="tuningDirectory" style="width:450px;max-width:65vw"></label><button id="openDirectory">Open folder</button><button id="parentDirectory">Parent folder</button></div>
+<label>Folders and pickle files <select id="remoteFiles" size="8" style="display:block;width:100%;margin:8px 0"></select></label>
+<div class="toolbar"><button id="chooseCatalog">Select as catalog</button><button id="chooseNetanal">Select as netanal</button><button id="latestCatalog">Use latest</button><button id="latestNetanal">Use latest netanal</button></div>
+<label>Bias catalog <input id="biasPath" style="display:block;width:100%"></label>
+<label>Netanal (optional — rebuild spatial mapping) <input id="netanalPath" style="display:block;width:100%"></label>
+<button id="clearNetanal">Keep existing mapping</button>
+<p>Without a netanal, matching names retain their positions. With a netanal, rebuild provisional frequency-order assignments using the existing geometry. Earlier multisweeps in the catalog folder supply name/search references automatically when needed. Crossings remain ignored.</p>
+<p id="browserError" class="issue" role="status"></p>
+<div class="toolbar"><button id="applyTuning">Update display</button><button id="cancelTuning">Cancel</button></div>
+</dialog>
+</section>
+<div id="recordControls" class="toolbar">
+<label>Recording name <input id="recordName" maxlength="120" placeholder="Name during or after recording" disabled></label><button id="saveRecordName" disabled>Save name</button><span id="recordNameStatus" role="status"></span>
+<label>Record for <input id="duration" type="number" min="1" max="600" value="30" step="1"> seconds</label>
+<button id="recordStart" disabled>Record map</button><button id="recordStop" disabled>Finish recording</button>
+<span id="recordProgress" role="status"></span>
+</div>
+<div id="recordLinks" class="toolbar"></div>
+<div id="playControls" class="toolbar" hidden>
+<button id="previous">← Previous</button><button id="playMovie" class="primary">Play movie</button><button id="next">Next →</button>
+<label>Speed <select id="speed"><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+<button id="downloadData">Download values (JSON)</button>
+</div>
+<div id="frameInfo" class="muted">Waiting for calibrated samples…</div>
+<svg id="map" viewBox="0 0 1200 510" role="img" aria-label="Live detector frequency-change map"></svg>
+<div class="key"><span><i></i><span id="unassignedLegend">No detector assigned</span></span><span id="pixelLegend">Outlined circles: detectors</span><span>Orange ring: outside colour limits</span></div>
+<div class="toolbar"><label>Inspect detector <select id="detector" aria-label="Inspect detector"></select></label><span id="selected"></span></div>
+<svg id="trace" viewBox="0 0 1120 160" role="img" aria-label="Selected detector rolling frequency-change trace"></svg>
+<label for="history">Frame history <span id="historyLabel" class="muted">· freeze to inspect</span></label>
+<input id="history" type="range" min="0" max="0" value="0" disabled>
+<details><summary>Signal, timing and mapping</summary>
+<p id="signalInfo">Colour is estimated Δf in Hz. Raw I/Q counts are projected using the current measured calibration, after subtracting the fixed mean of the first 1,192 samples (about two seconds). Each full frame averages 60 samples at 596.046448 samples/s, about 0.100663 seconds. Short pulses can be diluted. No reference subtraction, common-mode removal or normalization is applied.</p>
+<p>The colour scale stays fixed until you change it. Colours saturate at the chosen limits; orange rings flag values outside that range. The trace retains the actual values and uses its own labelled scale. Grey means unavailable, not zero. Freeze holds a local copy while acquisition continues. Up to 600 frames (about 60 seconds of full bins) are kept in memory; nothing is recorded to disk unless you press Record map. Recording saves new averaged Hz frames, not raw I/Q. It keeps the colour limits and initial detector selection from the start; it does not record browser interactions. Freeze and colour-limit changes are disabled during recording. Re-zero or a stream discontinuity ends the clip. Stop mock streamer shuts down the owned simulator and retains this history; the web server stays open. Closing the browser alone does not stop streaming.</p>
+<p>Re-zero or a stream discontinuity starts a new baseline and timeline segment. The trace shows only the selected segment, so gaps are never joined. Final partial bins are retained when aligned across channels. Native GDS coordinates are shown in millimetres, x right and y up, at the TiN meander centres; no rotation or reflection is applied.</p>
+</details>
+</main><script id="recording-data" type="application/json">null</script><script>
+'use strict';
+const replay=JSON.parse(document.getElementById('recording-data').textContent);
+const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg';
+let metadata=null, frames=[], frozen=null, selected=0, cursor=0, marks=[], limit=700, lastMessage=0, connected=false, state=null, streamId=null;
+function svg(tag,attrs,parent,text){const e=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(text!==undefined)e.textContent=text;parent.appendChild(e);return e;}
+const X=x=>65+x/25, Y=y=>430-y/25;
+function colour(v){const f=Math.min(1,Math.abs(v)/limit), a=v<0?[42,101,160]:[189,54,50];return `rgb(${a.map(c=>Math.round(246+(c-246)*f)).join(',')})`;}
+function describeSource(){
+ const mock=metadata.synthetic;
+ $('arraySize').textContent=`${metadata.detectors.length} ${mock?'simulated':'tuned'} detectors · ${metadata.source}`;
+ $('mappingNotice').textContent=mock?'Synthetic demonstration placements — not physical identifications.':metadata.mapping_notice;
+ $('unassignedLegend').textContent=mock?'No simulated detector assigned':'No mapped active catalog detector';
+ $('pixelLegend').textContent=mock?'Outlined circles: simulated detectors':'Outlined circles: tuned detectors';
+ if($('signalInfo'))$('signalInfo').textContent=`Colour is estimated Δf in Hz from raw I/Q counts and the saved measured calibration. The fixed baseline is the first ${metadata.baseline_samples||1192} samples. Full frames average ${metadata.bin_samples||'pending'} samples at ${metadata.sample_rate_hz?.toFixed(6)||'pending'} samples/s. No reference subtraction, common-mode removal or normalization is applied. Re-zero changes only this viewer’s baseline. ${mock?'':'This receiver is passive: tuning and stream settings remain controlled externally.'}`;
+}
+function buildMap(){
+ const map=$('map');map.replaceChildren();marks=[];
+ svg('rect',{x:65,y:30,width:1000,height:400,fill:'#fff',stroke:'#adbdc6'},map);
+ for(let x=0;x<=25;x+=5)svg('text',{x:65+x*40,y:456,'text-anchor':'middle'},map,x);
+ for(let y=0;y<=10;y+=2)svg('text',{x:48,y:435-y*40,'text-anchor':'end'},map,y);
+ svg('text',{x:565,y:488,'text-anchor':'middle'},map,'GDS x (mm)');svg('text',{x:17,y:230,transform:'rotate(-90 17 230)','text-anchor':'middle'},map,'GDS y (mm)');
+ metadata.geometry.forEach(p=>svg('circle',{cx:X(p.x_um),cy:Y(p.y_um),r:3,fill:'#d6dfe4'},map));
+ metadata.detectors.forEach((d,i)=>{const e=svg('circle',{cx:X(d.x_um),cy:Y(d.y_um),r:8,fill:'#cbd5db',stroke:'#243b4b',class:'pixel',tabindex:0,role:'button','aria-label':d.name},map);svg('title',{},e,d.name);e.onclick=()=>choose(i);e.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();choose(i);}};marks.push(e);});
+ for(let i=0;i<100;i++)svg('rect',{x:1090,y:80+i*3,width:18,height:3.1,fill:colour(limit*(1-2*i/99))},map);
+ svg('text',{x:1100,y:55,'text-anchor':'middle'},map,'Δf (Hz)');
+ for(const [y,v] of [[85,limit],[235,0],[385,-limit]])svg('text',{x:1117,y},map,v);
+}
+function choose(i){selected=i;$('detector').value=String(i);render();}
+function available(){return frozen===null?frames:frozen;}
+function render(){
+ if(!metadata)return;
+ const all=available(), frame=frozen===null?all.at(-1):all[cursor];
+ const valid=frame && (frozen!==null || (state && frame.segment===state.segment && state.status==='Live' && state.age_s!==null && state.age_s<2 && connected && Date.now()-lastMessage<2000));
+ $('freeze').disabled=!frame || frozen!==null || !!state?.recording?.active;$('live').disabled=frozen===null||state?.status==='Stopped';
+ $('history').disabled=frozen===null||!all.length;$('history').max=Math.max(0,all.length-1);$('history').value=frozen===null?Math.max(0,all.length-1):cursor;
+ $('historyLabel').textContent=`· ${all.length} retained frames${frozen!==null?' · frozen':' · freeze to inspect'}`;
+ marks.forEach((e,i)=>{const v=valid?frame.values[i]:null;e.setAttribute('fill',v===null?'#cbd5db':colour(v));e.setAttribute('stroke',v!==null&&Math.abs(v)>limit?'#dc810b':'#243b4b');e.setAttribute('stroke-width',i===selected?3:1.5);e.setAttribute('r',i===selected?10:8);e.firstChild.textContent=metadata.detectors[i].name+(v===null?' · unavailable':` · ${v.toFixed(2)} Hz`);});
+ const d=metadata.detectors[selected];$('selected').textContent=`${d.name} · ${d.gds_resonator_id} · ch ${d.channel}${valid?' · '+frame.values[selected].toFixed(2)+' Hz':''}`;
+ $('frameInfo').textContent=valid?`Segment ${frame.segment} · t = ${frame.time_center_s.toFixed(3)} s · ${frame.count} samples · bin ${frame.time_start_s.toFixed(3)}–${frame.time_end_s.toFixed(3)} s · ${frame.values.filter(v=>Math.abs(v)>limit).length} outside colour limits`:'Waiting for a current calibrated frame…';
+ const trace=$('trace');trace.replaceChildren();if(!frame)return;
+ const segment=all.filter(f=>f.segment===frame.segment), vals=segment.map(f=>f.values[selected]);
+ const start=segment[0].time_start_s,end=segment.at(-1).time_end_s,range=Math.max(limit,...vals.map(Math.abs))*1.05;
+ const tx=t=>70+(t-start)/Math.max(end-start,.01)*1000,ty=v=>70-v/range*50;
+ svg('line',{x1:70,x2:1070,y1:70,y2:70,stroke:'#cdd8df'},trace);
+ svg('text',{x:62,y:24,'text-anchor':'end'},trace,Math.round(range)+' Hz');svg('text',{x:62,y:124,'text-anchor':'end'},trace,-Math.round(range));
+ svg('path',{d:segment.map((f,i)=>(i?'L':'M')+tx(f.time_center_s)+','+ty(f.values[selected])).join(' '),fill:'none',stroke:'#126b91','stroke-width':1.7},trace);
+ svg('line',{x1:tx(frame.time_center_s),x2:tx(frame.time_center_s),y1:15,y2:125,stroke:'#c36d35'},trace);
+ svg('text',{x:70,y:147},trace,start.toFixed(2)+' s');svg('text',{x:1070,y:147,'text-anchor':'end'},trace,end.toFixed(2)+' s');
+}
+function health(){if(replay||!state)return;recordHealth();tuningHealth();const stale=!connected||Date.now()-lastMessage>2000||(state.age_s!==null&&state.age_s>2);$('status').classList.toggle('warn',stale||state.status==='Error');$('connection').textContent=state.status==='Stopped'?(metadata?.synthetic?'Mock stopped':'Receiver stopped'):stale?'Stream unavailable':state.status;$('health').textContent=`${state.age_s===null?'No samples yet':'Last data '+(state.age_s+(Date.now()-lastMessage)/1000).toFixed(1)+' s ago'} · ${state.gaps} discontinuities`;$('mode').textContent=state.retuning?.receiver_stopped?'Receiver stopped · board unchanged':state.retuning?.paused?'Retuning · reception paused':state.status==='Stopped'?'History retained · restart launcher to stream again':frozen!==null?'Display frozen · '+(stale?'stream unavailable':'reception continues'):stale?'Waiting for stream':state.status==='Measuring baseline'?`Baseline ${state.baseline_samples} / ${state.baseline_target}`:'Following live data';$('issue').textContent=state.issue;$('zero').disabled=stale||!metadata||['Error','Stopping','Stopped','Retuning'].includes(state.status);$('stopMock').hidden=!state.can_stop_mock;$('stopMock').disabled=!connected;}
+if(!replay){
+const events=new EventSource('/events');
+events.onmessage=ev=>{connected=true;lastMessage=Date.now();state=JSON.parse(ev.data);if(streamId!==state.stream_id){streamId=state.stream_id;frames=[];frozen=null;metadata=null;selected=0;$('detector').replaceChildren();$('map').replaceChildren();$('trace').replaceChildren();$('selected').textContent='';$('frameInfo').textContent='Waiting for a new baseline…';}if(state.metadata&&!metadata){metadata=state.metadata;describeSource();metadata.detectors.forEach((d,i)=>$('detector').add(new Option(d.name,String(i))));buildMap();}for(const f of state.frames){if(!frames.length||f.id>frames.at(-1).id)frames.push(f);}frames=frames.slice(-600);if(state.status==='Stopped'&&frozen===null&&frames.length){frozen=frames.slice();cursor=frozen.length-1;}health();render();};
+events.onerror=()=>{connected=false;health();render();};
+}
+$('freeze').onclick=()=>{frozen=frames.slice();cursor=frozen.length-1;health();render();};
+$('live').onclick=()=>{frozen=null;health();render();};
+$('history').oninput=()=>{if(replay)pauseMovie();cursor=Number($('history').value);render();};
+$('detector').onchange=()=>choose(Number($('detector').value));
+$('limit').oninput=()=>{const v=Number($('limit').value);if(Number.isFinite(v)&&v>=1&&v<=1e9){limit=v;if(metadata)buildMap();render();}};
+$('limit').onchange=()=>{$('limit').value=String(limit);};
+$('zero').onclick=async()=>{try{const r=await fetch('/api/rezero',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw Error(await r.text());frozen=null;}catch(e){$('issue').textContent='Re-zero failed: '+e.message;}};
+$('stopMock').onclick=async()=>{$('stopMock').disabled=true;try{const r=await fetch('/api/stop-mock',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(!r.ok)throw Error(await r.text());}catch(e){$('issue').textContent='Stop failed: '+e.message;}};
+if(!replay)setInterval(()=>{health();render();},500);
+
+let tuningRequestBusy=false, remoteFiles=null;
+function tuningHealth(){
+ const t=state?.retuning;$('stopReceiver').hidden=!t||t.paused||!!replay;$('stopReceiver').disabled=t?.busy||tuningRequestBusy||!connected;$('tuningControls').hidden=!t||!!replay;if(!t||replay)return;
+ $('activeTuning').textContent=metadata?.detectors?.[0]?.sources?.bias_catalog?.path||t.active_catalog;
+ $('updateTuning').disabled=t.busy||tuningRequestBusy;
+ $('resumeUnchanged').hidden=!t.paused;$('resumeUnchanged').textContent=t.receiver_stopped?'Start receiver':'Resume current tuning';
+ $('resumeUnchanged').disabled=t.busy||tuningRequestBusy;
+ $('applyTuning').disabled=t.busy||tuningRequestBusy;
+ $('cancelTuning').disabled=tuningRequestBusy;
+}
+async function browseTuning(directory=''){
+ $('browserError').textContent='';
+ try{
+  const r=await fetch('/api/tuning/files'+(directory?'?directory='+encodeURIComponent(directory):''));
+  if(!r.ok)throw Error(await r.text());remoteFiles=await r.json();
+  $('tuningDirectory').value=remoteFiles.directory;$('remoteFiles').replaceChildren();
+  for(const [paths,isDir] of [[remoteFiles.directories,true],[remoteFiles.files,false]])for(const path of paths){
+   const o=document.createElement('option');o.value=path;o.textContent=(isDir?'📁 ':'')+path.split('/').pop();o.dataset.directory=String(isDir);$('remoteFiles').appendChild(o);
+  }
+ }catch(e){$('browserError').textContent=e.message;}
+}
+$('updateTuning').onclick=()=>{$('tuningBrowser').showModal();browseTuning();};
+$('openDirectory').onclick=()=>browseTuning($('tuningDirectory').value);
+$('parentDirectory').onclick=()=>remoteFiles&&browseTuning(remoteFiles.parent);
+$('remoteFiles').ondblclick=()=>{const o=$('remoteFiles').selectedOptions[0];if(o?.dataset.directory==='true')browseTuning(o.value);else if(o)$(o.value.split('/').pop().startsWith('netanal')?'netanalPath':'biasPath').value=o.value;};
+function chooseFile(id){const o=$('remoteFiles').selectedOptions[0];if(o?.dataset.directory==='true')browseTuning(o.value);else if(o)$(id).value=o.value;}
+$('chooseCatalog').onclick=()=>chooseFile('biasPath');$('chooseNetanal').onclick=()=>chooseFile('netanalPath');
+function useLatest(kind,id){const path=remoteFiles?.[kind]?.[0];if(path){$(id).value=path;$('browserError').textContent='';}else $('browserError').textContent='No '+kind+' file in this folder.';}
+$('latestCatalog').onclick=()=>useLatest('bias_catalog','biasPath');
+$('latestNetanal').onclick=()=>useLatest('netanal','netanalPath');
+$('clearNetanal').onclick=()=>{$('netanalPath').value='';};
+$('cancelTuning').onclick=()=>{$('tuningBrowser').close();};
+$('tuningBrowser').oncancel=e=>{if(tuningRequestBusy)e.preventDefault();};
+async function tuningAction(action,body){
+ tuningRequestBusy=true;tuningHealth();$('browserError').textContent='';$('tuningError').textContent='';
+ try{
+  const r=await fetch('/api/tuning/'+action,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  if(!r.ok)throw Error(await r.text());const result=await r.json();state.retuning=result;
+  if(result.updated){const s=result.updated;$('tuningSummary').textContent=`Updated: ${s.displayed} displayed, ${s.added.length} added, ${s.removed.length} removed, ${s.unresolved.length} unresolved, ${s.excluded} excluded. ${s.mapping_rebuilt?'Spatial mapping rebuilt from '+s.netanal.path+'.':'Existing positions retained by name.'}`;}
+  $('tuningBrowser').close();
+ }catch(e){$('browserError').textContent=e.message;$('tuningError').textContent=e.message;}
+ finally{tuningRequestBusy=false;tuningHealth();}
+}
+$('applyTuning').onclick=()=>tuningAction('update',{bias_catalog:$('biasPath').value,netanal:$('netanalPath').value});
+$('stopReceiver').onclick=()=>tuningAction('stop',{});
+$('resumeUnchanged').onclick=()=>tuningAction('resume',{unchanged:true});
+
+let linkedRecording=null, namedRecording=null, nameDirty=false, playingMovie=false, movieTimer=null;
+function recordingFilename(r,ext){const name=(r.name||r.id).replace(/[^a-zA-Z0-9_. -]/g,"_").slice(0,120);return name+"."+ext;}
+function recordHealth(){
+ const r=state.recording;if(!r)return;
+ if(namedRecording!==r.current_id){namedRecording=r.current_id;nameDirty=false;$('recordName').value=r.name||'';$('recordNameStatus').textContent='';}
+ else if(!nameDirty&&document.activeElement!==$('recordName'))$('recordName').value=r.name||'';
+ $('recordName').disabled=!r.current_id;$('saveRecordName').disabled=!r.current_id;
+
+ $('recordStart').disabled=!connected||state.status!=='Live'||frozen!==null||r.active||r.saving||state.age_s===null||state.age_s>2;
+ $('recordStop').disabled=!r.active;$('duration').disabled=r.active||r.saving;$('limit').disabled=r.active;
+ $('recordProgress').textContent=r.error||(r.active?`Recording · ${r.frames} frames · ${r.remaining_s.toFixed(1)} s left`:r.saving?'Saving movie and values…':r.last?`Saved ${r.last.frames} frames · ${r.last.duration_s.toFixed(1)} s · ${r.last.reason.replaceAll('_',' ')}`:'Optional · live averaged values only');
+ if(r.last&&JSON.stringify([r.last.id,r.last.name])!==linkedRecording){linkedRecording=JSON.stringify([r.last.id,r.last.name]);$('recordLinks').replaceChildren();
+ for(const [type,label] of [['html','Open movie'],['json','Values (JSON)']]){const a=document.createElement('a');a.href=r.last.files[type].url;a.textContent=`${label} · ${(r.last.files[type].bytes/1024).toFixed(0)} KB`;a.target='_blank';a.rel='noopener';if(type==='json')a.download=recordingFilename(r.last,'json');$('recordLinks').appendChild(a);}
+ const a=document.createElement('a');a.href=r.last.files.html.url;a.download=recordingFilename(r.last,'html');a.textContent='Download shareable HTML';$('recordLinks').appendChild(a);
+ }
+}
+async function recordRequest(path,body){const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});if(!r.ok)throw Error(await r.text());return await r.json();}
+$('recordName').oninput=()=>{nameDirty=true;$('recordNameStatus').textContent='Unsaved name';};
+$('saveRecordName').onclick=async()=>{const id=namedRecording,name=$('recordName').value;try{const result=await recordRequest('/api/record/name',{id,name});state.recording=result;if(namedRecording===id&&$('recordName').value===name){nameDirty=false;$('recordName').value=result.name;$('recordNameStatus').textContent='Name saved';}recordHealth();}catch(e){$('recordNameStatus').textContent=e.message;}};
+$('recordStart').onclick=async()=>{try{await recordRequest('/api/record/start',{duration_s:Number($('duration').value),colour_limit_hz:limit,selected_detector:selected});}catch(e){$('recordProgress').textContent=e.message;}};
+$('recordStop').onclick=async()=>{try{await recordRequest('/api/record/stop',{});}catch(e){$('recordProgress').textContent=e.message;}};
+function pauseMovie(){playingMovie=false;clearTimeout(movieTimer);$('playMovie').textContent='Play movie';}
+function scheduleMovie(){if(!playingMovie)return;const f=frames[cursor],next=frames[cursor+1];const duration=next?next.time_start_s-f.time_start_s:f.time_end_s-f.time_start_s;movieTimer=setTimeout(()=>{if(cursor+1<frames.length){cursor++;render();scheduleMovie();}else pauseMovie();},Math.max(1,duration*1000/Number($('speed').value)));}
+$('playMovie').onclick=()=>{if(playingMovie){pauseMovie();return;}if(cursor===frames.length-1)cursor=0;playingMovie=true;$('playMovie').textContent='Pause';render();scheduleMovie();};
+$('previous').onclick=()=>{pauseMovie();cursor=Math.max(0,cursor-1);render();};
+$('next').onclick=()=>{pauseMovie();cursor=Math.min(frames.length-1,cursor+1);render();};
+$('speed').onchange=()=>{if(playingMovie){clearTimeout(movieTimer);scheduleMovie();}};
+$('downloadData').onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(replay)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download=recordingFilename(replay,'json');a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+if(replay){
+ metadata=replay.metadata;frames=replay.frames;frozen=frames;cursor=0;selected=replay.display.selected_detector;limit=replay.display.colour_limit_hz;
+ state={status:'Replay',segment:frames[0].segment};
+ document.title=replay.name||'Recorded detector map';document.querySelector('h1').textContent=replay.name||'Recorded detector map';document.querySelector('.eyebrow').textContent='RECORDED MAP · OFFLINE PLAYBACK';
+ describeSource();
+ $('connection').textContent='Recorded · '+replay.created_utc;$('health').textContent=frames.length+' frames';$('mode').textContent='Values in Hz · '+replay.stop_reason.replaceAll('_',' ');
+ for(const id of ['freeze','live','zero','stopMock','stopReceiver','recordControls','recordLinks','tuningControls'])$(id).hidden=true;
+ $('playControls').hidden=false;$('limit').value=limit;
+ metadata.detectors.forEach((d,i)=>$('detector').add(new Option(d.name,String(i))));$('detector').value=String(selected);
+ document.querySelector('details').innerHTML='<summary>Recorded signal and timing</summary><p>All detector values are averaged frequency displacement in Hz, relative to the fixed initial baseline. No raw I/Q is saved. Exact counts, source-time boundaries, calibration factors, baseline values, geometry provenance and mock configuration are embedded and available through Download values. No reference or common-mode subtraction is applied. Colours saturate at the selected fixed limits; orange rings mark out-of-range values. Saved values are not clipped. The trace uses its own labelled scale. GDS placements are provisional or synthetic as labelled above, not verified physical identifications.</p><p>Playback follows recorded source-time bin spacing. The timeline retains its original segment-relative origin; recording may start partway through that segment. The file opens offline without a server. This is a replay of published map values, not a screen capture of browser interactions.</p>';
+ buildMap();render();
+}
+</script></body></html>

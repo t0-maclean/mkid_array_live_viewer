@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>S01 detector movie</title>
+<style>
+:root{font-family:system-ui,-apple-system,sans-serif;color:#213445;background:#f4f6f9}*{box-sizing:border-box}body{margin:0;padding:24px}main{max-width:1240px;margin:auto;background:white;padding:28px;border-radius:12px}h1{font-size:26px;margin:0 0 8px}p{line-height:1.5}.muted{color:#617180;font-size:14px}.controls{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:20px 0 12px}label{font-size:14px}button,select{font:inherit;padding:8px 13px;background:#fff;color:#213445;border:1px solid #b9c5d0;border-radius:6px}button:enabled{cursor:pointer}button.primary{background:#126b91;color:white;border-color:#126b91}button:disabled{opacity:.4}button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #41a3c4;outline-offset:2px}input[type=range]{width:100%;accent-color:#126b91}#state{font-variant-numeric:tabular-nums;font-size:16px;margin-top:8px}#map{width:100%;height:auto;display:block}svg text{font-family:inherit;fill:#526273;font-size:13px}.pixel{cursor:pointer}.pixel:focus{outline:none;stroke:#050505;stroke-width:3}.info{display:flex;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-top:10px}.legend{display:flex;align-items:center;gap:16px;flex-wrap:wrap;font-size:13px;color:#5f6e7b}.dot{display:inline-block;border-radius:50%;width:10px;height:10px;margin-right:5px;background:#d9dee4}.spark{width:100%;height:130px}#selected{min-height:24px;font-variant-numeric:tabular-nums}a{color:#126b91}summary{cursor:pointer}details{font-size:14px;margin-top:18px}#frame{margin:12px 0 4px}@media(max-width:700px){body{padding:6px}main{padding:16px}h1{font-size:22px}.controls{gap:8px}button,select{padding:7px}}
+</style></head><body><main>
+<h1>S01 · detector signals across the chip</h1>
+<div class="muted">Estimated frequency change from each detector’s recording mean. Fixed colour scale across both recordings.</div>
+<div class="controls">
+<label>Recording <select id="recording" aria-label="Recording"></select></label>
+<button id="prev" aria-label="Previous frame">← Previous</button><button id="play" class="primary">Play</button><button id="next" aria-label="Next frame">Next →</button>
+<label>Speed <select id="speed"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select></label>
+<label><input type="checkbox" id="loop"> Loop</label>
+</div>
+<div id="state" aria-live="polite"></div>
+<input id="frame" type="range" min="0" value="0" step="1" aria-label="Frame">
+<div class="muted">← / → step one frame · Space plays or pauses · Home / End jump to the first / last frame. Click a coloured detector to inspect its trace.</div>
+<svg id="map" viewBox="0 0 1200 520" role="img" aria-label="Spatial map of calibrated detector fluctuations on the S01 chip"></svg>
+<div class="legend"><span><i class="dot" style="background:#f5f5f5;border:1px solid #263342;width:14px;height:14px"></i>Recorded detector</span><span><i class="dot"></i>Not recorded</span><span>× Unassigned GDS resonator</span><span>Positions: GDS millimetres; best-guess identities</span></div>
+<div class="controls"><label>Inspect detector <select id="detector" aria-label="Inspect detector"></select></label><span id="selected"></span></div>
+<svg id="trace" class="spark" viewBox="0 0 1120 130" role="img" aria-label="Selected detector's binned frequency fluctuation versus time"></svg>
+<div class="info"><span id="sampling" class="muted"></span><span><a id="download" href="#" download>Download this PNG frame</a></span></div>
+<details><summary>Signal, timing, and mapping details</summary>
+<p>The stored slow-stream I/Q voltages are projected onto the calibrated frequency-response direction using each noise catalog’s dI/df and dQ/df. The full-recording mean of each detector is subtracted, then contiguous blocks are averaged. Values are estimated Δf in Hz, not temperature or deposited energy. No off-resonance-reference or common-mode subtraction is applied.</p>
+<p>The final partial block is retained. Short features can be diluted by block averaging; the original samples remain in the source files. Each recording has its own t = 0 at its first stored sample. The two recordings are not simultaneous and are not combined into one timeline. Saved time values are used directly.</p>
+<p>Coordinates are the inferred TiN meander centres in the native GDS orientation; no cryostat mounting rotation is applied. Frequency-based physical identities are provisional. Reference tones are excluded from the pixels. The fixed colour limits encompass all binned values in both recordings.</p>
+</details>
+</main><script id="movie-data" type="application/json">__DATA__</script>
+<script>
+'use strict';
+const DATA=JSON.parse(document.getElementById('movie-data').textContent);
+const $=id=>document.getElementById(id), NS='http://www.w3.org/2000/svg';
+const ui={recording:$('recording'),prev:$('prev'),play:$('play'),next:$('next'),speed:$('speed'),loop:$('loop'),frame:$('frame'),state:$('state'),map:$('map'),detector:$('detector'),selected:$('selected'),trace:$('trace'),sampling:$('sampling'),download:$('download')};
+let rec=DATA.recordings[0], frame=0, selected=0, playing=false, timer=null, marks=[], cursor=null;
+const X=x=>65+x*40, Y=y=>430-y*40;
+function svg(tag,attrs={},parent=ui.map,text=null){const e=document.createElementNS(NS,tag);Object.entries(attrs).forEach(([k,v])=>e.setAttribute(k,v));if(text!==null)e.textContent=text;parent.appendChild(e);return e;}
+function color(value){return DATA.palette[Math.round(Math.max(0,Math.min(1,(value/DATA.color_limit_hz+1)/2))*255)];}
+DATA.recordings.forEach((r,i)=>ui.recording.add(new Option(r.label,String(i))));
+function buildMap(){
+ ui.map.replaceChildren();marks=[];
+ svg('rect',{x:65,y:30,width:1000,height:400,fill:'#fff',stroke:'#a9b5c0'});
+ for(let x=0;x<=25;x+=5){svg('line',{x1:X(x),x2:X(x),y1:430,y2:436,stroke:'#a9b5c0'});svg('text',{x:X(x),y:457,'text-anchor':'middle'},ui.map,String(x));}
+ for(let y=0;y<=10;y+=2){svg('line',{x1:59,x2:65,y1:Y(y),y2:Y(y),stroke:'#a9b5c0'});svg('text',{x:49,y:Y(y)+5,'text-anchor':'end'},ui.map,String(y));}
+ svg('text',{x:565,y:486,'text-anchor':'middle'},ui.map,'GDS x (mm)');svg('text',{x:17,y:230,transform:'rotate(-90 17 230)','text-anchor':'middle'},ui.map,'GDS y (mm)');
+ const active=new Set(rec.detectors.map(d=>d.gds_id));
+ DATA.geometry.forEach(d=>{if(!active.has(d.gds_id))svg('circle',{cx:X(d.x_mm),cy:Y(d.y_mm),r:3.1,fill:'#d9dee4'});});
+ const unassigned=new Set(DATA.unassigned_gds_ids);
+ DATA.geometry.filter(d=>unassigned.has(d.gds_id)).forEach(d=>{let x=X(d.x_mm),y=Y(d.y_mm);svg('path',{d:`M${x-3},${y-3}l6,6m0,-6l-6,6`,stroke:'#919ba5','stroke-width':1.3,fill:'none'});});
+ rec.detectors.forEach((d,i)=>{let e=svg('circle',{cx:X(d.x_mm),cy:Y(d.y_mm),r:6.2,stroke:'#263342','stroke-width':.8,class:'pixel',tabindex:'0',role:'button','aria-label':d.name});svg('title',{},e,d.name);e.addEventListener('click',()=>chooseDetector(i));e.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();chooseDetector(i);}});marks.push(e);});
+ let defs=svg('defs'),grad=svg('linearGradient',{id:'colour',x1:'0%',y1:'100%',x2:'0%',y2:'0%'},defs);
+ DATA.palette.forEach((c,i)=>svg('stop',{offset:(i/255*100)+'%','stop-color':c},grad));
+ svg('rect',{x:1090,y:80,width:18,height:300,fill:'url(#colour)'});
+ [-1,-.5,0,.5,1].forEach(v=>svg('text',{x:1116,y:230-v*150+5},ui.map,String(v*DATA.color_limit_hz)));
+ svg('text',{x:1100,y:55,'text-anchor':'middle'},ui.map,'Δf (Hz)');
+}
+function buildTrace(){
+ ui.trace.replaceChildren();const vals=rec.df_hz.map(row=>row[selected]);
+ const tx=t=>55+t/rec.duration_s*1020,ty=v=>60-v/DATA.color_limit_hz*43;
+ svg('line',{x1:55,x2:1075,y1:60,y2:60,stroke:'#d4dce3'},ui.trace);
+ svg('text',{x:47,y:20,'text-anchor':'end'},ui.trace,String(DATA.color_limit_hz));svg('text',{x:47,y:108,'text-anchor':'end'},ui.trace,String(-DATA.color_limit_hz));
+ svg('path',{d:vals.map((v,i)=>(i?'L':'M')+tx(rec.time_center_s[i]).toFixed(2)+','+ty(v).toFixed(2)).join(' '),stroke:'#126b91','stroke-width':1.5,fill:'none'},ui.trace);
+ cursor=svg('line',{x1:55,x2:55,y1:12,y2:110,stroke:'#b04b31','stroke-width':1.4},ui.trace);
+ svg('text',{x:55,y:128},ui.trace,'0 s');svg('text',{x:1075,y:128,'text-anchor':'end'},ui.trace,rec.duration_s.toFixed(2)+' s');
+}
+function chooseDetector(i){selected=i;ui.detector.value=String(i);buildTrace();render();}
+function render(){
+ ui.frame.value=String(frame);ui.prev.disabled=frame===0;ui.next.disabled=frame===rec.frame_count-1;
+ const a=rec.time_start_s[frame],b=rec.time_end_s[frame];
+ ui.state.textContent=`Frame ${frame+1} / ${rec.frame_count} · t = ${rec.time_center_s[frame].toFixed(3)} s · bin ${a.toFixed(3)}–${b.toFixed(3)} s`;
+ ui.frame.setAttribute('aria-valuetext',`Frame ${frame+1}, ${rec.time_center_s[frame].toFixed(3)} seconds`);
+ marks.forEach((e,i)=>{let d=rec.detectors[i],v=rec.df_hz[frame][i];e.setAttribute('fill',color(v));e.setAttribute('r',i===selected?'7.7':'6.2');e.setAttribute('stroke-width',i===selected?'2':'0.8');let label=`${d.name} · ${d.gds_id} · ${v.toFixed(2)} Hz · (${d.x_mm.toFixed(3)}, ${d.y_mm.toFixed(3)}) mm`;e.firstChild.textContent=label;e.setAttribute('aria-label',label);});
+ const d=rec.detectors[selected],v=rec.df_hz[frame][selected];
+ ui.selected.textContent=`${d.name} · ${d.gds_id} · noise channel ${d.channel} · Δf = ${v.toFixed(2)} Hz`;
+ let x=55+rec.time_center_s[frame]/rec.duration_s*1020;cursor.setAttribute('x1',x);cursor.setAttribute('x2',x);
+ ui.sampling.textContent=`${rec.sample_count[frame]} samples averaged · source ${rec.sample_rate_hz.toFixed(2)} samples/s · ${rec.detectors.length} active pixels`;
+ ui.download.href=`frames_${rec.id}/frame_${String(frame).padStart(4,'0')}.png`;
+}
+function stop(){playing=false;clearTimeout(timer);timer=null;ui.play.textContent='Play';}
+function schedule(){if(!playing)return;timer=setTimeout(()=>{if(frame<rec.frame_count-1)frame++;else if(ui.loop.checked)frame=0;else{stop();return;}render();schedule();},(rec.time_end_s[frame]-rec.time_start_s[frame])*1000/Number(ui.speed.value));}
+function toggle(){if(playing){stop();return;}if(frame===rec.frame_count-1)frame=0;playing=true;ui.play.textContent='Pause';render();schedule();}
+function step(delta){stop();frame=Math.max(0,Math.min(rec.frame_count-1,frame+delta));render();}
+function loadRecording(i){stop();rec=DATA.recordings[i];frame=0;selected=0;ui.frame.max=String(rec.frame_count-1);ui.detector.replaceChildren();rec.detectors.forEach((d,j)=>ui.detector.add(new Option(`${d.name} · ${d.gds_id}`,String(j))));buildMap();buildTrace();render();}
+ui.recording.addEventListener('change',()=>loadRecording(Number(ui.recording.value)));ui.detector.addEventListener('change',()=>chooseDetector(Number(ui.detector.value)));ui.prev.addEventListener('click',()=>step(-1));ui.next.addEventListener('click',()=>step(1));ui.play.addEventListener('click',toggle);ui.frame.addEventListener('input',()=>{stop();frame=Number(ui.frame.value);render();});ui.speed.addEventListener('change',()=>{if(playing){clearTimeout(timer);schedule();}});
+document.addEventListener('keydown',e=>{if(['SELECT','INPUT','BUTTON'].includes(e.target.tagName))return;if(e.key==='ArrowLeft'){e.preventDefault();step(-1);}if(e.key==='ArrowRight'){e.preventDefault();step(1);}if(e.code==='Space'){e.preventDefault();toggle();}if(e.key==='Home'){e.preventDefault();stop();frame=0;render();}if(e.key==='End'){e.preventDefault();stop();frame=rec.frame_count-1;render();}});
+loadRecording(0);
+</script></body></html>

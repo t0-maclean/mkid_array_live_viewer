@@ -1,0 +1,32 @@
+# Source-first repository: measurements and generated products stay on each host.
+*
+!*/
+!*.py
+!*.sh
+!*.md
+!*.cjs
+!.gitignore
+!live_view/viewer.html
+!s01_noise_movies/player_template.html
+!s01_spatial_mapping/geometry.json
+!s01_spatial_mapping/mapping.json
+!s01_tin_frequency_audit/frequency_estimates.json
+!s01_tin_frequency_audit/S01_port_map.txt
+
+# Never track local state, environments, or generated export scripts.
+**/__pycache__/
+**/.venv/
+**/.pytest_cache/
+**/.ipynb_checkpoints/
+/.aws/
+/.codex/
+/.agents/
+/s01_pig/
+/recordings/
+/live_view/runtime/
+/live_view/recordings/
+/live_view/retunings/
+/live_view/exports/
+/tuning_mapping/inputs/
+/tuning_mapping/derived_*/
+/s01_noise_movies/frames*/
